@@ -15,12 +15,23 @@
 
 namespace {
 
+std::vector<int> default_sigma_values() {
+  std::vector<int> values;
+  values.reserve(10);
+  for (int sigma = 1; sigma <= 10; ++sigma) {
+    values.push_back(sigma);
+  }
+  return values;
+}
+
 struct ProgramOptions {
   std::string input_path;
   std::string output_prefix = "output";
-  std::vector<int> sigmas{1};
+  std::vector<int> sigmas;
   bool gather_output = false;
   bool verify = false;
+
+  ProgramOptions() : sigmas(default_sigma_values()) {}
 };
 
 struct BmpMetadata {
@@ -47,13 +58,14 @@ void print_usage(int rank) {
               << "  --gather-output           Gather stripes and write a BMP on\n"
                  "                            rank 0\n"
               << "  --verify                  Print verification pixels (sigma=1)\n"
-              << "  --help                    Show this message\n";
+              << "  --help                    Show this message\n"
+              << "\nDefaults: processes sigma values 1 through 10." << std::endl;
   }
 }
 
 ProgramOptions parse_program_options(int argc, char **argv, int rank) {
   ProgramOptions options;
-  options.sigmas.clear();
+  bool sigma_specified = false;
 
   for (int i = 1; i < argc; ++i) {
     std::string arg = argv[i];
@@ -62,6 +74,10 @@ ProgramOptions parse_program_options(int argc, char **argv, int rank) {
     } else if (arg == "--output-prefix" && i + 1 < argc) {
       options.output_prefix = argv[++i];
     } else if (arg == "--sigma" && i + 1 < argc) {
+      if (!sigma_specified) {
+        options.sigmas.clear();
+        sigma_specified = true;
+      }
       std::string values = argv[++i];
       std::stringstream ss(values);
       std::string token;
@@ -72,6 +88,10 @@ ProgramOptions parse_program_options(int argc, char **argv, int rank) {
         options.sigmas.push_back(std::stoi(token));
       }
     } else if (arg == "--sigma-range" && i + 1 < argc) {
+      if (!sigma_specified) {
+        options.sigmas.clear();
+        sigma_specified = true;
+      }
       std::string range = argv[++i];
       auto colon = range.find(':');
       if (colon == std::string::npos) {
@@ -104,7 +124,7 @@ ProgramOptions parse_program_options(int argc, char **argv, int rank) {
     throw std::runtime_error("--input is required");
   }
   if (options.sigmas.empty()) {
-    options.sigmas.push_back(1);
+    throw std::runtime_error("At least one sigma value must be provided");
   }
   for (int sigma : options.sigmas) {
     if (sigma <= 0) {
@@ -605,7 +625,19 @@ int main(int argc, char **argv) {
     ImageView working("working", local_rows, metadata.width, 3);
     ImageView output("output", local_rows, metadata.width, 3);
 
+    const int min_rows = *std::min_element(counts.begin(), counts.end());
+
     for (int sigma : options.sigmas) {
+      const int radius = 3 * sigma - 1;
+      if (radius > min_rows) {
+        if (rank == 0) {
+          std::cout << "Sigma " << sigma
+                    << " skipped: required radius " << radius
+                    << " exceeds the smallest local strip (" << min_rows
+                    << " rows)." << std::endl;
+        }
+        continue;
+      }
       if (local_rows > 0) {
         Kokkos::deep_copy(working, original_strip);
       }
