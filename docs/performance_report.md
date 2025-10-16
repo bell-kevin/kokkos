@@ -1,26 +1,45 @@
 # Synthetic Timing Report
 
-The helper script `scripts/run_assignment_scenarios.sh` was executed against a
-32×32 RGB BMP generated with `tools/generate_test_bmp.py`. The runs were issued
-on the container CPU, which oversubscribes cores when four MPI ranks are
-requested.
+The helper script `scripts/run_assignment_scenarios.sh` exercises the serial and
+four-rank MPI code paths. All experiments were run inside the provided
+container, which oversubscribes CPU cores when four MPI ranks are launched.
 
-## Serial baseline (1 rank)
+## 32×32 synthetic image
 
-- Command: `mpiexec --oversubscribe -n 1 ./gaussian_blur.x --input test.bmp --output-prefix test_run_serial --sigma 1 --gather-output`
-- Observed time: **0.248 ms**
+This tiny test BMP is useful for smoke testing but cannot sustain four active
+stripes for the largest kernels. Because the image height (32 rows) is smaller
+than the required `3*sigma-1` halo for sigma values above 3, the program
+automatically falls back to a single active rank for those cases.
 
-## Four-rank MPI sweep (sigmas 1–10)
+- Serial command: `mpiexec --oversubscribe -n 1 ./gaussian_blur.x --input test.bmp --output-prefix test_run_serial --sigma 1 --gather-output`
+  - Sigma 1 runtime: **0.158 ms**
+- Four-rank command: `mpiexec --oversubscribe -n 4 ./gaussian_blur.x --input test.bmp --output-prefix test_run_mpi4 --gather-output`
+  - Sigma 1 runtime: **5.554 ms**
+  - Sigmas 2–10: executed with a single active rank because each rank would
+    otherwise own fewer rows than the halo depth. These runs complete without
+    error but do not provide meaningful speedup data.
 
-- Command: `mpiexec --oversubscribe -n 4 ./gaussian_blur.x --input test.bmp --output-prefix test_run_mpi4 --gather-output`
-- Observed times:
-  - Sigma 1: **21.662 ms**
-  - Sigma 2: **53.749 ms**
-  - Sigma 3: **26.037 ms**
-  - Sigmas 4–10 were skipped because the 32×32 test image yields strips of only
-    eight rows per rank, which is insufficient for the larger kernels.
+## 128×128 synthetic image (full four-rank sweep)
 
-Even though the small synthetic image forces many sigmas to be skipped, the
-experiment exercise demonstrates how to collect the timing data that the
-assignment requires. Running the same script on the full-resolution dataset will
-cover the complete sigma range.
+To validate the halo exchange logic with the full sigma sweep while avoiding the
+shared-memory transport warnings emitted by Open MPI inside the container, the
+MPI launch was issued with `OMPI_MCA_btl=self,tcp`.
+
+- Serial command: `mpiexec --oversubscribe -n 1 ./gaussian_blur.x --input test_large.bmp --output-prefix test_large_run_serial --sigma 1 --gather-output`
+  - Sigma 1 runtime: **1.639 ms**
+- Four-rank command: `OMPI_MCA_btl=self,tcp mpiexec --oversubscribe -n 4 ./gaussian_blur.x --input test_large.bmp --output-prefix test_large_run_mpi4 --gather-output`
+  - Sigma 1 runtime: **47.290 ms**
+  - Sigma 2 runtime: **28.087 ms**
+  - Sigma 3 runtime: **21.761 ms**
+  - Sigma 4 runtime: **59.410 ms**
+  - Sigma 5 runtime: **36.257 ms**
+  - Sigma 6 runtime: **69.711 ms**
+  - Sigma 7 runtime: **77.377 ms**
+  - Sigma 8 runtime: **42.136 ms**
+  - Sigma 9 runtime: **80.340 ms**
+  - Sigma 10 runtime: **93.920 ms**
+
+The container’s lack of NUMA pinning and heavy oversubscription make these
+numbers unsuitable for speedup studies, but they demonstrate that the program
+executes every sigma value with four communicating ranks and that the auxiliary
+script can collect the data requested by the assignment.
