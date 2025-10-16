@@ -601,10 +601,51 @@ int main(int argc, char **argv) {
       MPI_Abort(MPI_COMM_WORLD, 1);
     }
 
-    auto counts = compute_row_counts(metadata.height, size);
+    int max_radius = 0;
+    for (int sigma : options.sigmas) {
+      max_radius = std::max(max_radius, 3 * sigma - 1);
+    }
+
+    if (max_radius > metadata.height) {
+      if (rank == 0) {
+        std::cerr
+            << "Largest requested sigma requires radius " << max_radius
+            << ", which exceeds the image height of " << metadata.height
+            << " rows. Reduce the sigma range or choose a taller image."
+            << std::endl;
+      }
+      MPI_Abort(MPI_COMM_WORLD, 1);
+    }
+
+    int active_size = size;
+    if (max_radius > 0) {
+      int max_ranks = metadata.height / max_radius;
+      if (max_ranks == 0) {
+        max_ranks = 1;
+      }
+      active_size = std::min(size, max_ranks);
+    }
+
+    if (rank == 0 && active_size < size) {
+      std::cout << "Image height " << metadata.height
+                << " cannot support " << size
+                << " stripes for sigma values up to " << options.sigmas.back()
+                << ". Using " << active_size
+                << " active rank(s) instead." << std::endl;
+    }
+
+    std::vector<int> counts(size, 0);
+    if (active_size > 0) {
+      auto active_counts = compute_row_counts(metadata.height, active_size);
+      for (int r = 0; r < active_size; ++r) {
+        counts[r] = active_counts[r];
+      }
+    }
+
     auto offsets = compute_row_offsets(counts);
     const int local_rows = counts[rank];
     const int local_start_row = offsets[rank];
+    const bool is_active = rank < active_size && local_rows > 0;
 
     ImageView original_strip;
     try {
@@ -625,7 +666,11 @@ int main(int argc, char **argv) {
     ImageView working("working", local_rows, metadata.width, 3);
     ImageView output("output", local_rows, metadata.width, 3);
 
-    const int min_rows = *std::min_element(counts.begin(), counts.end());
+    int min_rows = 0;
+    if (active_size > 0) {
+      min_rows =
+          *std::min_element(counts.begin(), counts.begin() + active_size);
+    }
 
     for (int sigma : options.sigmas) {
       const int radius = 3 * sigma - 1;
@@ -638,14 +683,16 @@ int main(int argc, char **argv) {
         }
         continue;
       }
-      if (local_rows > 0) {
+      if (is_active) {
         Kokkos::deep_copy(working, original_strip);
       }
       MPI_Barrier(MPI_COMM_WORLD);
       double start = MPI_Wtime();
       try {
-        apply_gaussian_blur(working, output, local_start_row, metadata, sigma,
-                            rank, size, MPI_COMM_WORLD);
+        if (is_active) {
+          apply_gaussian_blur(working, output, local_start_row, metadata, sigma,
+                              rank, active_size, MPI_COMM_WORLD);
+        }
       } catch (const std::exception &ex) {
         if (rank == 0) {
           std::cerr << "Error during Gaussian blur: " << ex.what()
