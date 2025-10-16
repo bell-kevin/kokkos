@@ -85,6 +85,24 @@ To build, use this:
 To run:
 
 /opt/openmpi-4.1.5/bin/mpiexec -n 4 ./program.x
+
+The MPI front-end now defaults to evaluating every integer sigma between 1 and
+10 unless you override the list with `--sigma` or `--sigma-range`.
+
+## Reproducing assignment timing scenarios
+
+Use the helper script after building `gaussian_blur.x` to gather the serial
+baseline and the four-rank MPI sweep:
+
+```
+./scripts/run_assignment_scenarios.sh <input-bmp> [output-prefix]
+```
+
+The script runs a serial baseline with sigma = 1 followed by a four-rank MPI
+execution that processes sigma values 1 through 10 while gathering each blurred
+image on rank 0. When the input image is too small for a particular sigma (for
+example, when strips have fewer rows than the kernel radius), that sigma is
+skipped and the tool prints a note so you can adjust your experiment.
 --------------------------------
 
 Below is starter code which should assist you:
