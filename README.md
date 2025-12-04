@@ -3,6 +3,7 @@
 # This was given out as just extra practice after the end of summer 2025 semester
 
 CS 6850 - Assignment – Image Processing
+
 Brad Peterson - Weber State University
 
 Overall goal: Utilize a portability tool to implement a graphics blurring problem capable of execution on multiple threading backends.
