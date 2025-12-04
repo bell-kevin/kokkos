@@ -2,6 +2,51 @@
 
 # 
 
+What Kokkos is
+
+Kokkos is a performance portability library for C++ used mostly in High-Performance Computing (HPC).
+It lets developers write parallel code once, and then Kokkos maps it to the right backend:
+
+OpenMP for multicore CPUs
+
+CUDA or HIP for GPUs
+
+Threads for general CPU threading
+
+SYCL (experimental)
+
+Serial fallback mode
+
+This means the same code runs on NVIDIA GPUs, AMD GPUs, Intel GPUs, and many-core CPUs.
+
+2. Why Kokkos Exists
+
+Modern HPC systems look like this:
+
+Many CPU cores
+
+Several GPU accelerators
+
+Very complex memory hierarchies
+
+Traditionally, you’d have to write different code for each:
+
+CUDA code for NVIDIA GPUs
+
+OpenMP code for CPUs
+
+HIP for AMD GPUs
+
+SYCL or DPC++ for Intel GPUs
+
+Kokkos eliminates this problem by abstracting:
+
+(A) Execution spaces (how/where parallelism runs)
+(B) Memory spaces (where data is stored)
+(C) Views (portable multidimensional arrays)
+
+So you get portability AND performance, not one or the other.
+
 CS 6850 - Assignment – Image Processing
 
 Brad Peterson - Weber State University
