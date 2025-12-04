@@ -2,7 +2,7 @@
 
 # 
 
-What Kokkos is
+1. What Kokkos is
 
 Kokkos is a performance portability library for C++ used mostly in High-Performance Computing (HPC).
 It lets developers write parallel code once, and then Kokkos maps it to the right backend:
