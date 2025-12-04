@@ -1,6 +1,6 @@
 <a name="readme-top"></a>
 
-# This was given out as just extra practice after the end of summer 2025 semester
+# 
 
 CS 6850 - Assignment – Image Processing
 
@@ -222,6 +222,7 @@ int main(int argc, char ** argv)
 
 
 
+This was given out as just extra practice after the end of summer 2025 semester.
 
 --------------------------------------------------------------------------------------------------------------------------
 == We're Using GitHub Under Protest ==
