@@ -50,7 +50,7 @@ using KernelView =
 
 void print_usage(int rank) {
   if (rank == 0) {
-    std::cout << "Usage: program.x --input <path> [options]\n"
+    std::cout << "Usage: gaussian_blur.x --input <path> [options]\n"
               << "Options:\n"
               << "  --output-prefix <prefix>   Prefix for generated files\n"
               << "  --sigma <value>[,<value>...]  Comma-separated sigma values\n"
