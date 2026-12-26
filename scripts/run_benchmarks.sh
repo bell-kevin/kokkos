@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Time the blur on one process (sigma 1), then on four (sigma 1 to 10), and
+# save every blurred picture.
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then
@@ -17,7 +19,7 @@ if [[ ! -x ./gaussian_blur.x ]]; then
 fi
 
 input_path="$1"
-output_prefix="${2:-assignment}" 
+output_prefix="${2:-blur}"
 
 export OMPI_ALLOW_RUN_AS_ROOT=1
 export OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
